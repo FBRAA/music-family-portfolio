@@ -1,7 +1,33 @@
+type Sender = { from?: { id?: number } | null };
+
+type TelegramUpdate = {
+  update_id?: number;
+  callback_query?: Sender | null;
+  message?: Sender | null;
+};
+
+type QueueOptions<Update extends TelegramUpdate> = {
+  concurrency?: number;
+  maxPending?: number;
+  onError?: (error: unknown) => void | Promise<void>;
+  onHandled?: (update: Update) => void | Promise<void>;
+};
+
+type Task<Update> = {
+  id: string;
+  update: Update;
+  running?: boolean;
+};
+
 /** Bounded intake with one active action per user and fair turns between users. */
-export function createUserUpdateSink(
-  consume,
-  { concurrency = 4, maxPending = 128, onError = () => {}, onHandled = () => {} } = {},
+export function createUserUpdateSink<Update extends TelegramUpdate>(
+  consume: (update: Update) => void | Promise<void>,
+  {
+    concurrency = 4,
+    maxPending = 128,
+    onError = () => {},
+    onHandled = () => {},
+  }: QueueOptions<Update> = {},
 ) {
   if (
     typeof consume !== 'function' ||
@@ -13,10 +39,10 @@ export function createUserUpdateSink(
     maxPending < concurrency
   )
     throw new Error('Invalid update queue configuration.');
-  const users = new Map();
-  const ready = [];
-  const pending = new Map();
-  const capacityWaiters = [];
+  const users = new Map<string, { items: Task<Update>[] }>();
+  const ready: string[] = [];
+  const pending = new Map<string, Task<Update>>();
+  const capacityWaiters: Array<(count: number) => void> = [];
   let active = 0;
   let nextId = 0;
   let halted = false;
@@ -28,9 +54,10 @@ export function createUserUpdateSink(
   }
   function schedule() {
     while (!halted && active < concurrency && ready.length) {
-      const key = ready.shift();
-      const user = users.get(key);
-      const task = user.items.shift();
+      // Each ready key belongs to a user with at least one queued task.
+      const key = ready.shift()!;
+      const user = users.get(key)!;
+      const task = user.items.shift()!;
       task.running = true;
       active++;
       Promise.resolve()
@@ -63,7 +90,7 @@ export function createUserUpdateSink(
     }
   }
   return {
-    handle(updates) {
+    handle(updates: Iterable<Update>) {
       if (halted) return Promise.resolve(maxPending);
       for (const update of updates) {
         const id = Number.isSafeInteger(update.update_id)
@@ -87,7 +114,7 @@ export function createUserUpdateSink(
       // the bounded total backlog applies backpressure to Telegram polling.
       return available() > 0
         ? Promise.resolve(available())
-        : new Promise((resolve) => capacityWaiters.push(resolve));
+        : new Promise<number>((resolve) => capacityWaiters.push(resolve));
     },
     size: () => pending.size,
     snapshot: () => [...pending.values()].map((task) => task.update),
