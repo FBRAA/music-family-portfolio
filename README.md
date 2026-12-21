@@ -6,7 +6,7 @@ Selected code and case studies from the software I built for Music Family, a mus
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Karaoke](projects/karaoke.md)                  | A fair queue for solos and duets, versioned live state and a [React player](samples/karaoke/youtube.tsx). The [queue scheduler](samples/karaoke/queue.ts) runs locally with synthetic data. |
 | [Student practice app](projects/student-app.md) | A React PWA for assignments and feedback, with a [microphone pitch tracker](samples/student-app/usePitchTracker.ts) built on Web Audio.                                                     |
-| [Studio operations](projects/operations.md)     | A Telegram payments Mini App, a [per-user update scheduler](samples/payments/update-queue.mjs), website inquiries and CRM-to-calendar sync.                                                 |
+| [Studio operations](projects/operations.md)     | A Telegram payments Mini App, a [per-user update scheduler](samples/payments/update-queue.ts), website inquiries and CRM-to-calendar sync.                                                  |
 
 ## How the project grew
 
